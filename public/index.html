@@ -58,6 +58,14 @@
           </div>
           <div id="feed" role="status">Waiting for a sample…</div>
         </section>
+        <section id="redundancy" aria-labelledby="redundancy-title">
+          <div class="row"><div><div class="label">BASE · SCHEDULED CHECKS</div><h2 id="redundancy-title">24h attestor redundancy</h2></div><span class="tiny" data-r="status">Loading archive</span></div>
+          <div class="rd-facts"><div><strong data-r="metric">—</strong><small>Checks with 2+ eligible</small></div><div><b data-r="now">Unknown</b><small>Eligible now</small></div><div><b data-r="valid">—</b><small>Valid checks</small></div></div>
+          <p data-r="explain">Loading scheduled checks…</p><div class="rd-bars" data-r="chart" aria-hidden="true"></div>
+          <div class="row"><small>24 hours ago</small><small>Now · hourly buckets</small></div><p data-r="breakdown">Waiting for history</p>
+          <div class="rd-meta"><small data-r="coverage"></small><small>Latest valid check: <span data-r="checked">—</span></small></div>
+          <details><summary>How to read this metric</summary><p>Each valid scheduled check counts once. Each bar shows what share of checks that hour had 2+ eligible attestors. Outlined bars are gaps. Eligibility is a registry property, not proof of uptime or reliability. Pending tasks show assignment concentration, not eligibility.</p><small data-r="series"></small></details>
+        </section>
         <section class="roster">
           <div class="row">
             <h2>Attestor activity</h2>

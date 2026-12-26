@@ -1,3 +1,4 @@
+import { paintCard } from "./redundancy-card.mjs";
 import { track, lines } from "./incidents.mjs";
 let ledger;
 try {
@@ -37,8 +38,25 @@ const el = (tag, t = "", cls = "") => {
 const fmt = (n) => n.toLocaleString("en-US");
 const stamp = (t) => new Date(t).toISOString().slice(11, 19) + " UTC";
 const modal = document.querySelector("dialog");
-let live,
+let live, historyCache, historyPending, historyFailed=false, lastHistoryAttempt=0, liveFailed=false,
   busy = false;
+function updateRedundancy() {
+  paintCard($("redundancy"),{archive:historyCache,live:liveFailed ? null : live,error:historyFailed});
+}
+async function loadHistory() {
+  if (historyPending) return historyPending;
+  if(Date.now()-lastHistoryAttempt < (historyFailed ? 60000 : 600000)) return historyCache;
+  lastHistoryAttempt=Date.now();
+  historyPending=(async()=>{
+    const r=await fetch("/api/history",{signal:AbortSignal.timeout(12000)});
+    if(!r.ok) throw Error("Archive unavailable");
+    const h=await r.json();
+    if(!Array.isArray(h.samples)) throw Error("Invalid archive");
+    historyCache=h; historyFailed=false; return h;
+  })().catch(()=>{historyFailed=true;historyCache=undefined;return undefined;})
+    .finally(()=>{historyPending=undefined; updateRedundancy();});
+  return historyPending;
+}
 function item(target, title, value, desc, good = false) {
   const node = el("div", "", "item"),
     row = el("div", "", "row");
@@ -127,7 +145,7 @@ function chart(s) {
   );
 }
 function render(s) {
-  live = s;
+  live = s; liveFailed=false; updateRedundancy();
   if (Math.abs(s.time - Date.now()) < 120000) observe(s);
   $("clock").textContent = stamp(s.time);
   $("notice").textContent =
@@ -189,11 +207,9 @@ async function refresh() {
   $("refresh").disabled = true;
   try {
     if (location.hash === "#history") {
-      const r = await fetch("/api/history", {
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!r.ok) throw Error();
-      const h = await r.json();
+      const h = await loadHistory();
+      if (!h) throw Error();
+      if (!h.samples.length) { $("archive").textContent="No archived checks yet."; return; }
       $("archive").replaceChildren();
       const t = h.samples.at(-1).time;
       $("clock").textContent = stamp(t);
@@ -219,7 +235,7 @@ async function refresh() {
           new Date(ev.time).toISOString(),
           ev.status === "Resolved",
         );
-      for (const s of h.samples.reverse()) {
+      for (const s of [...h.samples].reverse()) {
         s.checks = s.checks.filter((c) => c.kind || c.pin);
         const row = item(
           "archive",
@@ -238,6 +254,7 @@ async function refresh() {
         row.append(button);
       }
     } else {
+      void loadHistory();
       const r = await fetch("/api/status", {
         cache: "no-store",
         signal: AbortSignal.timeout(9600),
@@ -250,6 +267,7 @@ async function refresh() {
       "Could not refresh. Any previous observations are historical. Retry shortly.";
     $("clock").textContent = "Update failed";
     if (requested !== "#history") {
+      liveFailed=true; updateRedundancy();
       observe({ time: Date.now(), unreachable: true });
       $("state").textContent = "Update unavailable";
       $("explain").textContent =
@@ -276,7 +294,7 @@ function route() {
   $("refresh").hidden = key === "lab";
   refresh();
 }
-$("refresh").onclick = refresh;
+$("refresh").onclick = () => { lastHistoryAttempt=0; refresh(); };
 $("draft").onclick = () => draft(live, true);
 $("export").onclick = () =>
   download("sentinel.json", JSON.stringify(live, null, 2));
