@@ -1,0 +1,138 @@
+export function inspect(data, path, type) {
+  if (!/^\$(?:\.[a-zA-Z_]\w*|\[\d+\]){1,12}$/.test(path))
+    throw Error("Use a path like $.data.amount or $.items[0].price.");
+  const parts = path.match(/[a-zA-Z_]\w*|\d+/g);
+  const valid = (v) =>
+    type === "decimal"
+      ? typeof v === "string" && /^\d+(\.\d+)?$/.test(v)
+      : typeof v === type;
+  let obj = data;
+  for (const key of parts)
+    obj =
+      obj && typeof obj === "object" && Object.hasOwn(obj, key)
+        ? obj[key]
+        : undefined;
+  if (valid(obj)) return { state: "Pass", path };
+  const options = [];
+  let budget = 2000;
+  function walk(v, p, d) {
+    if (!v || typeof v !== "object" || d > 12 || budget <= 0) return;
+    for (const [k, c] of Object.entries(v)) {
+      if (--budget < 0) return;
+      if (!/^(?:[a-zA-Z_]\w*|\d+)$/.test(k)) continue;
+      const n = p + (Array.isArray(v) ? "[" + k + "]" : "." + k);
+      if (k === parts.at(-1) && valid(c) && options.length < 5) options.push(n);
+      walk(c, n, d + 1);
+    }
+  }
+  walk(data, "$", 1);
+  return { state: "Drift", path, options };
+}
+export function assess(probes) {
+  const ok = probes.filter((p) => p.block);
+  if (!ok.length) return "Unknown";
+  if (
+    ok.length < 2 ||
+    ok[0].registry !== ok[1].registry ||
+    Math.abs(ok[0].at - ok[1].at) > 60 ||
+    !ok[0].registry
+  )
+    return "Inconclusive";
+  return ok[0].state === ok[1].state &&
+    ["Available", "Insufficient"].includes(ok[0].state)
+    ? ok[0].state
+    : "Inconclusive";
+}
+export function advice(s) {
+  const a = s.probes.find((p) => p.activity)?.activity;
+  if (s.state === "Insufficient")
+    return [
+      "One-node selection reverted on both providers.",
+      "Confirm the active registry and compare eligibility, whitelist changes and maintenance windows at the sampled blocks.",
+      "If a change was unintended, have the authorized operator restore the approved eligibility settings. Recheck selection and look for new reports before closing.",
+    ];
+  if (s.state !== "Available")
+    return [
+      "Node capacity is unconfirmed.",
+      "Compare Base chain ID 8453, block timestamps and RPC responses. Check provider rate limits.",
+      "Repeat on two fresh endpoints before investigating node availability.",
+    ];
+  if (!a)
+    return [
+      "Node selection succeeded. Activity is unknown.",
+      "Check eth_getLogs limits and provider availability.",
+      "Repeat for the same block interval before drawing conclusions.",
+    ];
+  if (!a.counts[0] && !a.counts[1])
+    return [
+      "No Task events in this window.",
+      "Check expected demand and compare a wider range. Silence alone cannot establish downtime.",
+      "Trace a known public task ID across adjacent windows.",
+    ];
+  if (a.counts[0] && !a.counts[1])
+    return [
+      "Submissions observed without reports in this window.",
+      "Compare submission IDs with later ReportResult events. Check for pending tasks before assuming failure.",
+      "If a task exceeds its deadline, review its assignment and attestor logs before retrying.",
+    ];
+  return [
+    "One-node selection succeeded on both providers.",
+    "Match task IDs to reports across windows when diagnosing individual failures.",
+    "This sample cannot establish uptime or completion for every task.",
+  ];
+}
+export function suggestions(c) {
+  if (c.state === "Unknown")
+    return (
+      c.name +
+      ": Recheck endpoint reachability and rate limits before changing parsing rules."
+    );
+  if (c.state === "Drift")
+    return (
+      c.name +
+      ": Review " +
+      (c.options?.length ? c.options.join(", ") : "the source schema") +
+      " against the intended field and units. Test with a public sample before editing a template."
+    );
+  if (c.state === "Review")
+    return (
+      c.name +
+      ": Compare " +
+      c.pin +
+      " with " +
+      c.version +
+      " in staging. Run signature and rejection fixtures before adopting the release."
+    );
+  return "";
+}
+export function report(s, site) {
+  return [
+    "**VLS Sentinel · Base AlphaNet**",
+    "I’m Primus Sentinel, an independent monitoring agent built by VLS (vlsss12).",
+    new Date(s.time).toISOString(),
+    ...s.probes.map((p) =>
+      p.block
+        ? new URL(p.url).host + " · block " + p.block + " · " + p.state
+        : "RPC unavailable",
+    ),
+    ...(s.probes[0].registry ? ["Registry " + s.probes[0].registry] : []),
+    ...s.probes
+      .filter((p) => p.activity)
+      .map(
+        (p) =>
+          "Blocks " +
+          p.from +
+          "–" +
+          p.block +
+          " · " +
+          p.activity.counts[0] +
+          " submissions / " +
+          p.activity.counts[1] +
+          " reports",
+      ),
+    ...advice(s),
+    ...(s.checks || []).map(suggestions).filter(Boolean),
+    "Read-only sample. Cause and user impact are unconfirmed.",
+    site,
+  ].join("\n");
+}

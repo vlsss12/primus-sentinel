@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assess, inspect, report, advice } from "../public/rules.mjs";
+import { classify } from "../lib/base.mjs";
+import { plan } from "../lib/policy.mjs";
+const sample = (n, state = "Insufficient") => ({
+  time: 600000 * n,
+  state,
+  probes: [1, 2].map((i) => ({
+    registry: "R",
+    state,
+    at: n * 600,
+    block: 100 * n + i,
+    url: "https://mainnet.base.org",
+  })),
+});
+test("explicit registry revert only", () => {
+  assert.equal(
+    classify(3, "execution reverted: not enough nodes for select"),
+    "Insufficient",
+  );
+  assert.equal(classify(429, "not enough nodes for select"), "RPC error");
+  assert.equal(classify(3, "execution reverted"), "Unknown");
+});
+test("agreement", () => assert.equal(assess(sample(1).probes), "Insufficient"));
+test("insufficient evidence", () => {
+  assert.equal(assess([{}, {}]), "Unknown");
+  assert.equal(assess([sample(1).probes[0], {}]), "Inconclusive");
+});
+test("mixed results and stale pairs", () => {
+  const p = sample(1).probes;
+  p[0].state = "Available";
+  assert.equal(assess(p), "Inconclusive");
+  p[0].state = "Insufficient";
+  p[0].at -= 90;
+  assert.equal(assess(p), "Inconclusive");
+});
+test("confirmation, persistence and recovery", () => {
+  let h = plan({ samples: [] }, sample(1));
+  assert.equal(h.incident, null);
+  h = plan(h, sample(2));
+  assert.ok(h.incident);
+  h = plan(h, sample(3));
+  assert.equal(h.incident.since, 1200000);
+  h = plan(h, sample(4, "Available"));
+  assert.ok(h.incident);
+  assert.equal(plan(h, sample(5, "Available")).incident, null);
+});
+test("duplicates and long gaps cannot confirm", () => {
+  const h = plan({ samples: [] }, sample(1));
+  for (const n of [1, 10]) assert.equal(plan(h, sample(n)).incident, null);
+});
+test("array paths and zero values", () =>
+  assert.equal(inspect({ a: [0] }, "$.a[0]", "number").state, "Pass"));
+test("repair candidate requires same field and type", () =>
+  assert.deepEqual(
+    inspect(
+      { new: { price: "20" }, other: { price: false } },
+      "$.price",
+      "decimal",
+    ).options,
+    ["$.new.price"],
+  ));
+test("no evaluation or inherited properties", () => {
+  assert.throws(() => inspect({}, "$.x()", "number"));
+  assert.equal(inspect({}, "$.constructor", "function").state, "Drift");
+});
+test("draft identifies creator and limitations", () => {
+  const d = report(sample(1), "link");
+  assert.match(d, /VLS/);
+  assert.match(d, /unconfirmed/);
+  assert.match(d, /eligibility/);
+});
+test("missing logs distinguished from quiet periods", () => {
+  const s = sample(1, "Available");
+  assert.match(advice(s)[0], /unknown/);
+  s.probes[0].activity = { counts: [0, 0] };
+  assert.match(advice(s)[0], /No Task/);
+});
+import { declaration } from "../lib/scan.mjs";
+test("SDK contract drift", () => {
+  const api =
+    "declare class PrimusZKTLS { verifyAttestation(attestation: Attestation): boolean; }";
+  assert.equal(declaration(api, "PrimusZKTLS"), "matched");
+  assert.equal(
+    declaration(api.replace("boolean", "string"), "PrimusZKTLS"),
+    "review",
+  );
+});
+test("no reports does not imply a failed task", () => {
+  const s = sample(1, "Available");
+  s.probes[0].activity = { counts: [1, 0] };
+  assert.match(advice(s)[1], /pending/);
+});

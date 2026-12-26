@@ -1,0 +1,12 @@
+.github/
+tests/
+history.json
+*.log
+.env*
+node_modules/
+monitor.mjs
+notify.mjs
+server.mjs
+builders-help.txt
+last-incident.txt
+docs/

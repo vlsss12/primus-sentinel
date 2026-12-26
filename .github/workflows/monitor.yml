@@ -1,0 +1,32 @@
+name: Sentinel
+on:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: sentinel-monitor
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npm test
+      - name: Read previous observations
+        run: |
+          if git ls-remote --exit-code --heads origin telemetry >/dev/null; then
+            git fetch --depth=1 origin telemetry
+            git show FETCH_HEAD:history.json > history.json
+          else
+            test "$?" = 2
+          fi
+      - run: node monitor.mjs && bash publish.sh

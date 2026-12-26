@@ -1,0 +1,269 @@
+import { inspect, advice, report, suggestions } from "./rules.mjs";
+const $ = (id) => document.getElementById(id);
+const el = (tag, t = "", cls = "") => {
+  const e = document.createElement(tag);
+  e.textContent = t;
+  e.className = cls;
+  return e;
+};
+const fmt = (n) => n.toLocaleString("en-US");
+const stamp = (t) => new Date(t).toISOString().slice(11, 19) + " UTC";
+const modal = document.querySelector("dialog");
+let live,
+  busy = false;
+function item(target, title, value, desc, good = false) {
+  const node = el("div", "", "item"),
+    row = el("div", "", "row");
+  row.append(el("b", title), el("span", value, good ? "green" : "warn"));
+  node.append(row, el("small", desc));
+  $(target).append(node);
+  return node;
+}
+function download(filename, text) {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function draft(s) {
+  $("content").textContent = [report(s, location.origin)].join("\n");
+  $("copy").textContent = "Copy report";
+  modal.showModal();
+}
+function chart(s) {
+  const p = s.probes.find((v) => v.activity),
+    root = $("chart");
+  root.replaceChildren();
+  if (!p) {
+    root.append(
+      el("p", "Event logs unavailable. No activity count can be inferred."),
+    );
+    return;
+  }
+  const { counts, bins } = p.activity;
+  const facts = el("div", "", "facts"),
+    bars = el("div", "", "bars");
+  for (let k = 0; k < 2; k++) {
+    const f = el("span");
+    f.append(
+      el("i", "", k ? "dot blue" : "dot"),
+      el("b", fmt(counts[k])),
+      k ? "Reports" : "Submissions",
+    );
+    facts.append(f);
+  }
+  const max = Math.max(1, ...bins.flat());
+  bins.forEach((pair, i) => {
+    const group = el("div");
+    group.title =
+      "Blocks " +
+      fmt(p.from + i * 250) +
+      " – " +
+      fmt(p.from + i * 250 + 249) +
+      " · " +
+      pair.join(" submissions / ") +
+      " reports";
+    group.tabIndex = 0;
+    group.setAttribute("aria-label", group.title);
+    for (const n of pair) {
+      const bar = el("i");
+      bar.style.height = (100 * n) / max + "%";
+      group.append(bar);
+    }
+    group.onfocus = group.onpointerenter = () =>
+      (caption.textContent = group.title);
+    group.onblur = group.onpointerleave = () => (caption.textContent = initial);
+    bars.append(group);
+  });
+  const initial =
+    fmt(p.from) +
+    " – " +
+    fmt(p.block) +
+    " · " +
+    (!counts[0] && !counts[1] ? "No matching events" : new URL(p.url).host);
+  const caption = el("small", initial);
+  root.append(facts, bars, caption);
+}
+function render(s) {
+  live = s;
+  $("clock").textContent = stamp(s.time);
+  $("notice").textContent =
+    Date.now() - s.time > 120000
+      ? "Stale sample · refresh before relying on this report."
+      : "";
+  $("state").textContent = {
+    Available: "Selection available",
+    Insufficient: "Selection constrained",
+    Unknown: "RPC data unavailable",
+    Inconclusive: "Selection uncertain",
+  }[s.state];
+  $("explain").textContent =
+    advice(s)[0] + " This read-only check does not measure node uptime.";
+  $("draft").disabled = $("export").disabled = false;
+  for (const id of ["providers", "checks", "advice"]) $(id).replaceChildren();
+  chart(s);
+  for (const p of s.probes)
+    item(
+      "providers",
+      new URL(p.url).host,
+      p.state,
+      p.block
+        ? "Block " +
+            fmt(p.block) +
+            " · " +
+            p.ms +
+            " ms · " +
+            (p.activity ? "Logs received" : "Logs unavailable")
+        : "No fresh sample · Check connectivity",
+      p.state === "Available",
+    );
+  for (const c of s.checks)
+    item(
+      "checks",
+      c.name,
+      c.state,
+      c.pin
+        ? "Baseline " +
+            c.pin +
+            " / npm " +
+            (c.version || "unavailable") +
+            " · verifyAttestation " +
+            (c.api || "unavailable")
+        : c.path + " · " + c.type,
+      ["Aligned", "Pass"].includes(c.state),
+    );
+  const steps = advice(s).slice(1);
+  for (const [i, t] of steps.entries())
+    item("advice", i ? "Next step" : "Investigate", "0" + (i + 1), t);
+  for (const c of s.checks)
+    if (suggestions(c)) item("advice", c.name, c.state, suggestions(c));
+}
+async function refresh() {
+  if (busy || document.hidden || location.hash === "#lab") return;
+  const requested = location.hash;
+  busy = true;
+  $("refresh").disabled = true;
+  try {
+    if (location.hash === "#history") {
+      const r = await fetch("/api/history", {
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) throw Error();
+      const h = await r.json();
+      $("archive").replaceChildren();
+      const t = h.samples.at(-1).time;
+      $("clock").textContent = stamp(t);
+      $("notice").textContent =
+        Date.now() - t > 1800000
+          ? "Archive delayed · last sample older than 30 minutes."
+          : "";
+      $("archive").append(
+        el(
+          "p",
+          h.incident
+            ? "Selection incident opened " +
+                new Date(h.incident.since).toISOString() +
+                " · awaiting two recovery samples"
+            : "No confirmed open selection incident in the monitor log.",
+        ),
+      );
+      for (const s of h.samples.reverse()) {
+        const row = item(
+          "archive",
+          new Date(s.time).toISOString().slice(0, 19).replace("T", " ") +
+            " UTC",
+          s.state,
+          s.probes
+            .map((p) => (p.block ? fmt(p.block) : "Unknown"))
+            .join(" / ") +
+            " · " +
+            s.checks.map((v) => v.state).join(" / "),
+          s.state === "Available",
+        );
+        const button = el("button", "Replay report →");
+        button.onclick = () => draft(s);
+        row.append(button);
+      }
+    } else {
+      const r = await fetch("/api/status", {
+        signal: AbortSignal.timeout(27000),
+      });
+      if (!r.ok) throw Error();
+      render(await r.json());
+    }
+  } catch {
+    $("notice").textContent =
+      "Could not refresh. Any previous observations are historical. Retry shortly.";
+    $("clock").textContent = "Update failed";
+    if (!live) $("state").textContent = "Data unavailable";
+  } finally {
+    busy = false;
+    $("refresh").disabled = false;
+    if (requested !== location.hash) route();
+  }
+}
+function route() {
+  const key = ["history", "lab"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "overview";
+  for (const id of ["overview", "history", "lab"]) $(id).hidden = key !== id;
+  document
+    .querySelectorAll("nav a")
+    .forEach((a) => a.classList.toggle("active", a.hash === "#" + key));
+  $("notice").textContent = "";
+  $("clock").textContent = key === "lab" ? "Local only" : "Checking…";
+  $("refresh").hidden = key === "lab";
+  refresh();
+}
+$("refresh").onclick = refresh;
+$("draft").onclick = () => draft(live);
+$("export").onclick = () =>
+  download("sentinel.json", JSON.stringify(live, null, 2));
+$("save").onclick = () =>
+  download("builders-help.txt", $("content").textContent);
+$("close").onclick = () => modal.close();
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("content").textContent);
+    $("copy").textContent = "Copied";
+  } catch {
+    $("copy").textContent = "Select text manually";
+  }
+};
+$("test").onclick = () => {
+  const root = $("result");
+  root.replaceChildren();
+  try {
+    const raw = $("json").value;
+    if (raw.length > 100000) throw Error("Limit 100,000 characters.");
+    const data = JSON.parse(raw),
+      type = $("type").value;
+    const v = inspect(data, $("path").value, type);
+    root.append(
+      el(
+        "p",
+        v.state === "Pass"
+          ? "Field and type match. This is a local schema check only."
+          : "Missing field or unexpected type. Review field meaning and units.",
+      ),
+    );
+    for (const path of v.options || []) {
+      const b = el("button", "Retest " + path);
+      b.onclick = () => {
+        $("path").value = path;
+        $("test").click();
+      };
+      root.append(b);
+    }
+  } catch (e) {
+    root.textContent =
+      e instanceof SyntaxError
+        ? "Invalid JSON. Check quotes and brackets."
+        : e.message;
+  }
+};
+window.onhashchange = route;
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, 30000);
+route();

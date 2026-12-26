@@ -1,0 +1,10 @@
+node_modules/
+.vercel/
+.env*
+.DS_Store
+history.json
+*.log
+builders-help.txt
+last-incident.txt
+.vercel
+history.json.tmp

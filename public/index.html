@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Primus Sentinel · VLS</title>
+    <link rel="icon" href="/mark.svg" />
+    <link href="/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="#overview"
+          ><img src="/mark.svg" alt="" />Primus <em>Sentinel</em></a
+        >
+        <nav>
+          <a href="#overview">Overview</a><a href="#history">Replay</a
+          ><a href="#lab">Template Lab</a>
+        </nav>
+        <a class="source" href="https://github.com/vlsss12/primus-sentinel"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="row top">
+        <span class="tag"><i></i> BASE ALPHANET &nbsp; / &nbsp; 8453</span>
+        <div class="row">
+          <span id="clock">Checking sources…</span
+          ><button id="refresh" aria-label="Refresh live checks">↻</button>
+        </div>
+      </div>
+      <div id="notice" role="status"></div>
+      <div id="overview">
+        <section class="hero">
+          <div class="radar" aria-hidden="true">
+            <div class="sweep"></div>
+            <div class="axis"></div>
+            <img src="/mark.svg" alt="" />
+          </div>
+          <div class="heroCopy">
+            <div class="label">NODE SELECTION &nbsp; / &nbsp; LIVE SAMPLE</div>
+            <h1 id="state">Sampling Base…</h1>
+            <p id="explain">
+              Comparing read-only registry calls across two RPC providers.
+            </p>
+            <div class="row">
+              <button class="primary" id="draft" disabled>
+                View agent report ↗</button
+              ><button id="export" disabled>↓ &nbsp; JSON</button>
+            </div>
+          </div>
+        </section>
+        <div class="columns">
+          <section>
+            <div class="row">
+              <h2>Task activity</h2>
+              <span class="tiny">6,000 BLOCKS</span>
+            </div>
+            <div id="chart">Waiting for logs…</div>
+          </section>
+          <section>
+            <div class="row">
+              <h2>RPC checks</h2>
+              <span class="tiny">READ ONLY</span>
+            </div>
+            <div id="providers"></div>
+          </section>
+        </div>
+        <div class="columns">
+          <section>
+            <div class="row">
+              <h2>VLS agent analysis</h2>
+              <span class="tiny">RULES</span>
+            </div>
+            <div id="advice"></div>
+          </section>
+          <section>
+            <h2>Source &amp; SDK checks</h2>
+            <div id="checks"></div>
+            <small
+              >Public field checks and SDK declaration comparisons. Runtime compatibility is untested.</small
+            >
+          </section>
+        </div>
+      </div>
+      <div id="history" hidden>
+        <section>
+          <div class="label">GITHUB ACTIONS &nbsp; / &nbsp; CLOUD LOG</div>
+          <h1>Incident replay</h1>
+          <p>
+            Two consecutive samples with matching RPC evidence open or clear a
+            selection incident. Scheduled every 10 minutes, subject to runner
+            delays.
+          </p>
+          <div id="archive"></div>
+        </section>
+      </div>
+      <div id="lab" hidden>
+        <section>
+          <div class="label">LOCAL ONLY &nbsp; / &nbsp; NO UPLOAD</div>
+          <h1>Template Lab</h1>
+          <p>
+            Test a public JSON example against a field and type. If it moves,
+            Sentinel suggests matching paths for review. Do not paste
+            credentials.
+          </p>
+          <div class="inputs">
+            <label>Expected path<input id="path" value="$.data.amount" /></label
+            ><label
+              >Value type<select id="type">
+                <option value="decimal">Decimal string</option>
+                <option>number</option>
+                <option>string</option>
+                <option>boolean</option>
+              </select></label
+            >
+          </div>
+          <label
+            >Sample response · editable example<textarea
+              spellcheck="false"
+              id="json"
+            >
+{
+  "data": {
+    "quote": { "amount": "42.50" }
+  }
+}</textarea></label
+          ><button class="primary" id="test">Check path →</button>
+          <div aria-live="polite" id="result"></div>
+        </section>
+      </div>
+      <footer>
+        <span
+          >Independent monitor by <b>VLS</b> · No affiliation with Primus
+          Labs</span
+        ><a href="https://github.com/primus-labs/network-contracts/pull/1"
+          >Selection method ↗</a
+        ><a href="https://github.com/primus-labs/primus-network-startup"
+          >Deployment ↗</a
+        >
+      </footer>
+    </main>
+    <dialog>
+      <div class="row">
+        <span class="label">BUILDERS-HELP &nbsp; / &nbsp; DRAFT ONLY</span
+        ><button id="close" aria-label="Close report">×</button>
+      </div>
+      <h2>Agent report</h2>
+      <pre id="content"></pre>
+      <div class="row">
+        <button id="copy" class="primary">Copy report</button
+        ><button id="save">Download .txt</button>
+      </div>
+    </dialog>
+    <script type="module" src="/app.mjs"></script>
+  </body>
+</html>
