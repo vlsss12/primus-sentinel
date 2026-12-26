@@ -15,7 +15,7 @@ Independent, read-only reliability monitor by **VLS (vlsss12)**. Investigate Bas
 
 ## Cloud and local monitoring
 
-The Vercel frontend requests a fresh check every 30 seconds while visible. API responses may be cached. GitHub Actions independently schedules checks every 10 minutes and records public measurements on the telemetry branch. Start times may slip. GitHub may disable inactive schedules. The latest 144 observations appear in Replay, with older snapshots in git history. The raw file may take several minutes to refresh.
+The Vercel frontend requests a fresh check every 10 seconds on the visible overview. Live HTTP responses are uncached. The API coalesces calls for 3.2 seconds. A local browser journal records up to 40 transitions and shows recent recoveries for 24 hours. The first sample flags a suspected issue. Two matching fresh observations confirm a change. Lost access cannot prove a capacity recovery. GitHub Actions independently schedules checks every 10 minutes and records public measurements on the telemetry branch. Start times may slip. GitHub may disable inactive schedules. The latest 144 observations appear in Replay, with older snapshots in git history. The raw file may take several minutes to refresh.
 
 Two successive matching insufficient-capacity samples open an incident. Both providers must agree, with advancing blocks, consistent registry addresses and fresh timestamps. Two successful samples clear it. Uncertain observations leave the incident unchanged. Replay regenerates advice using current rules.
 

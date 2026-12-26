@@ -111,3 +111,47 @@ test("callback events yield specific checks", () => {
   s.probes[0].activity = { counts: [0, 0], callbacks: 1 };
   assert.match(advice(s)[1], /receiver/);
 });
+import { track, lines } from "../public/incidents.mjs";
+const read = (n, state = "Insufficient") => {
+  const s = sample(n, state);
+  s.time = n * 10000;
+  s.probes.forEach((p) => {
+    p.at = n * 10;
+    p.activity = { counts: [0, 0] };
+  });
+  return s;
+};
+test("incident persists across connection loss and is resolved only after fresh success twice", () => {
+  let l = track(null, read(1));
+  assert.equal(lines(l).length, 0);
+  l = track(l, read(2));
+  assert.match(lines(l)[0], /^Open/);
+  l = track(l, { time: 30000, unreachable: true });
+  assert.match(lines(l)[0], /Open/);
+  l = track(l, read(4, "Available"));
+  assert.match(lines(l)[0], /Open/);
+  l = track(l, read(5, "Available"));
+  assert.match(lines(l)[0], /^Resolved/);
+  l = track(l, read(6, "Available"));
+  assert.equal(l.events.length, 2);
+});
+test("unchanged block cannot resolve an incident", () => {
+  let l = track(track(null, read(1)), read(2));
+  const a = read(3, "Available");
+  l = track(l, a);
+  l = track(l, { ...a, time: 40000 });
+  assert.match(lines(l)[0], /Open/);
+});
+test("a missing reference cannot resolve a mismatch", () => {
+  let l;
+  for (let i = 1; i <= 4; i++)
+    l = track(l, {
+      ...read(i, "Available"),
+      checks: [
+        { name: "Primus", kind: "abi", state: i < 3 ? "Drift" : "Unknown" },
+      ],
+    });
+  assert.ok(
+    lines(l).some((x) => x.startsWith("Open · Primus · reference mismatch")),
+  );
+});

@@ -1,3 +1,4 @@
+import { track, lines } from "./public/incidents.mjs";
 import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
 import { scan } from "./lib/scan.mjs";
 import { plan } from "./lib/policy.mjs";
@@ -8,9 +9,13 @@ const data = existsSync(file)
   : { samples: [], incident: null };
 const s = await scan();
 const state = plan(data, s);
+state.ledger = track(data.ledger, s, true);
 writeFileSync(file + ".tmp", JSON.stringify(state));
 renameSync(file + ".tmp", file);
-const draft = report(s, "https://github.com/vlsss12/primus-sentinel");
+const draft = [
+  report(s, "https://primus-sentinel.vercel.app/"),
+  ...lines(state.ledger),
+].join("\n");
 writeFileSync("builders-help.txt", draft);
 if (state.incident && !data.incident) writeFileSync("last-incident.txt", draft);
 console.log(draft);

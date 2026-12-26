@@ -1,3 +1,31 @@
+import { track, lines } from "./incidents.mjs";
+let ledger;
+try {
+  ledger = JSON.parse(localStorage.getItem("vls-sentinel-log-v1"));
+} catch {}
+function observe(s) {
+  ledger = track(ledger, s);
+  try {
+    localStorage.setItem("vls-sentinel-log-v1", JSON.stringify(ledger));
+  } catch {}
+  const root = $("feed");
+  root.replaceChildren();
+  const pending = Object.entries(ledger.items || {})
+    .filter(([, v]) => v.bad && !v.open)
+    .map(([k]) => k);
+  const log = lines(ledger);
+  for (const t of log)
+    root.append(el("div", t, t.startsWith("Open") ? "warn" : "green"));
+  if (pending.length)
+    root.append(el("div", "Checking again · " + pending.join(", "), "warn"));
+  if (!pending.length && !log.length)
+    root.append(
+      el(
+        "small",
+        "No confirmed incidents in this browser. Two matching samples confirm a change.",
+      ),
+    );
+}
 import { inspect, advice, report, suggestions } from "./rules.mjs";
 const $ = (id) => document.getElementById(id);
 const el = (tag, t = "", cls = "") => {
@@ -26,8 +54,11 @@ function download(filename, text) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
-function draft(s) {
-  $("content").textContent = [report(s, location.origin)].join("\n");
+function draft(s, local = false) {
+  $("content").textContent = [
+    report(s, location.origin),
+    ...(local ? lines(ledger) : []),
+  ].join("\n");
   $("copy").textContent = "Copy report";
   modal.showModal();
 }
@@ -97,6 +128,7 @@ function chart(s) {
 }
 function render(s) {
   live = s;
+  if (Math.abs(s.time - Date.now()) < 120000) observe(s);
   $("clock").textContent = stamp(s.time);
   $("notice").textContent =
     Date.now() - s.time > 120000
@@ -178,6 +210,14 @@ async function refresh() {
             : "No confirmed open selection incident in the monitor log.",
         ),
       );
+      for (const ev of (h.ledger?.events || []).slice(0, 12))
+        item(
+          "archive",
+          ev.name,
+          ev.status,
+          new Date(ev.time).toISOString(),
+          ev.status === "Resolved",
+        );
       for (const s of h.samples.reverse()) {
         s.checks = s.checks.filter((c) => c.kind || c.pin);
         const row = item(
@@ -198,7 +238,8 @@ async function refresh() {
       }
     } else {
       const r = await fetch("/api/status", {
-        signal: AbortSignal.timeout(27000),
+        cache: "no-store",
+        signal: AbortSignal.timeout(9600),
       });
       if (!r.ok) throw Error();
       render(await r.json());
@@ -207,7 +248,14 @@ async function refresh() {
     $("notice").textContent =
       "Could not refresh. Any previous observations are historical. Retry shortly.";
     $("clock").textContent = "Update failed";
-    if (!live) $("state").textContent = "Data unavailable";
+    if (requested !== "#history") {
+      observe({ time: Date.now(), unreachable: true });
+      $("state").textContent = "Update unavailable";
+      $("explain").textContent =
+        "Previous evidence may be stale. Waiting for a fresh sample.";
+      $("draft").disabled = true;
+      $("export").disabled = true;
+    }
   } finally {
     busy = false;
     $("refresh").disabled = false;
@@ -228,7 +276,7 @@ function route() {
   refresh();
 }
 $("refresh").onclick = refresh;
-$("draft").onclick = () => draft(live);
+$("draft").onclick = () => draft(live, true);
 $("export").onclick = () =>
   download("sentinel.json", JSON.stringify(live, null, 2));
 $("save").onclick = () =>
@@ -276,5 +324,5 @@ $("test").onclick = () => {
 };
 window.onhashchange = route;
 document.addEventListener("visibilitychange", refresh);
-setInterval(refresh, 30000);
+setInterval(refresh, 10000);
 route();
