@@ -16,6 +16,7 @@ createServer(async (req, res) => {
     "/app.mjs": "text/javascript",
     "/incidents.mjs": "text/javascript",
     "/rules.mjs": "text/javascript",
+    "/snapshots.mjs": "text/javascript",
     "/mark.svg": "image/svg+xml",
   }[p];
   if (!type) return res.status(404).end();

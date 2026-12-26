@@ -43,3 +43,17 @@ Primus Sentinel is registered as a Backend project in Primus Developer Hub. Publ
 - [Tests and scheduled runs](https://github.com/vlsss12/primus-sentinel/actions) · [Mobile screenshot](docs/mobile.png)
 
 The Base reader adapts the author's MIT-licensed [Primus Developer Console](https://github.com/vlsss12/primus-developer-console). MIT license.
+
+## Service diagnostics
+
+The overview fetches the [Dev Hub](https://dev.primuslabs.xyz/) landing page and a small sample of its same-origin entry script. Availability does not establish sign-in, template creation or backend health. Compare independent regions before reporting outages. A layout change can also trigger review.
+
+**Check this browser** requests an initialization response using the [Primus JS SDK bridge protocol](https://github.com/primus-labs/zktls-js-sdk/blob/main/src/index.ts). The signal is local and spoofable. It cannot establish identity, successful verification or fleet health. No extension result enters shared reports.
+
+### Restricted operator checks
+
+- On each authorized [Primus Compose host](https://github.com/primus-labs/primus-network-startup), run `node /absolute/path/to/operator/runner.mjs` from the deployment directory with a local Docker context. The script reads Compose status and checks the published loopback proxy when present. Running without a health check is inconclusive. These containers describe a local attestor deployment. There is no inventory of Primus's internal runners.
+- Correlate the UTC window with provider traces, service logs and configuration changes. Keep credentials, logs and request identifiers private. External symptoms alone cannot identify the internal root cause.
+- The optional macOS issuance check is excluded from Vercel and scheduled workflows. Only the authorized Sentinel owner may use the configured app. Install separately with `npm ci --ignore-scripts --prefix operator`. Run `operator/Sentinel-Test.command` only with approval for potential charges. Input is hidden. The Core SDK requests a public npm release version using a fresh random recipient, then checks the signature, signer, source, extraction, time and value. A local exclusive marker in Application Support reserves one attempt before issuance, even on failure. This lock applies only to that macOS user on that machine. No automatic retries or public proof uploads. Review dependency advisories before use.
+
+For local review, run `node /absolute/path/to/operator/runner.mjs --json > snapshot.json` on each authorized host. Open these files under **Runner evidence**. The export omits hostnames, container IDs, raw logs and credentials. Docker's OOMKilled flag identifies an observed container termination only. Snapshots over two minutes old are historical. Imports cannot alter live status, shared incident history or Discord drafts.

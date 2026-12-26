@@ -83,11 +83,41 @@
             <div id="advice"></div>
           </section>
           <section>
-            <h2>Primus contracts &amp; SDKs</h2>
+            <h2>Primus services &amp; SDKs</h2>
             <div id="checks"></div>
             <small
               >Primus deployment, event and SDK declaration checks. Runtime
               compatibility is untested.</small
+            >
+          </section>
+          <section>
+            <h2>Private diagnostics</h2>
+            <div id="extension" aria-live="polite"></div>
+            <button id="handshake" type="button">Check this browser</button>
+            <div id="private"></div>
+            <small
+              >Browser results stay on this device. No credentials or proof
+              requests.</small
+            >
+          </section>
+          <section>
+            <div class="row">
+              <h2>Runner evidence</h2>
+              <span class="tiny">LOCAL ONLY</span>
+            </div>
+            <p>
+              Inspect sanitized snapshots from hosts you operate. Select one
+              file per host.
+            </p>
+            <button id="import" type="button">Open snapshots</button>
+            <input id="snapshots" type="file" hidden multiple accept=".json" />
+            <div id="hosts" aria-live="polite"></div>
+            <small
+              >Files stay in memory. Imported observations are unverified.
+              <a
+                href="https://github.com/vlsss12/primus-sentinel#restricted-operator-checks"
+                >Operator guide ↗</a
+              ></small
             >
           </section>
         </div>

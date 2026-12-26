@@ -88,6 +88,12 @@ export function advice(s) {
   ];
 }
 export function suggestions(c) {
+  if (c.kind === "hub" && c.state !== "Pass")
+    return (
+      "Dev Hub · " +
+      c.path +
+      ". Compare from another region and check the deployed entry file before attributing a backend outage."
+    );
   if (c.state === "Unknown")
     return (
       c.name +

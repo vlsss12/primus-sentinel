@@ -1,0 +1,11 @@
+{
+  "name": "sentinel-private-checks",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@primuslabs/zktls-core-sdk": "0.3.9"
+  },
+  "overrides": {
+    "ws": "^8.22.3"
+  }
+}

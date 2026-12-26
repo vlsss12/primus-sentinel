@@ -326,3 +326,121 @@ window.onhashchange = route;
 document.addEventListener("visibilitychange", refresh);
 setInterval(refresh, 10000);
 route();
+
+function bridge(label, detail, pass = false) {
+  $("extension").replaceChildren();
+  item("extension", "Primus Extension", label, detail, pass);
+}
+bridge("Not tested", "Test the extension bridge on this origin.");
+$("handshake").onclick = () => {
+  if (!window.primus)
+    return bridge(
+      "Not detected",
+      "Check installation and site access, then reload this page.",
+    );
+  $("handshake").disabled = true;
+  bridge("Waiting", "Requesting an initialization response…");
+  const timer = setTimeout(
+    () => finish("Timeout", "Check extension access on this site, then retry."),
+    4000,
+  );
+  function finish(...args) {
+    clearTimeout(timer);
+    window.removeEventListener("message", receive);
+    $("handshake").disabled = false;
+    bridge(...args);
+  }
+  function receive(e) {
+    if (
+      e.source !== window ||
+      e.origin !== location.origin ||
+      e.data?.target !== "padoZKAttestationJSSDK" ||
+      e.data?.name !== "initAttestationRes"
+    )
+      return;
+    const p = e.data.params;
+    if (p?.result !== true)
+      return finish(
+        "No confirmation",
+        "The local bridge did not confirm initialization.",
+      );
+    const v = p.data?.padoExtensionVersion;
+    finish(
+      "Responded",
+      (/^\d+(\.\d+){1,4}$/.test(v) ? "Version " + v + " · " : "") +
+        "Bridge only. Identity and issuance unverified.",
+      true,
+    );
+  }
+  window.addEventListener("message", receive);
+  window.postMessage(
+    {
+      target: "padoExtension",
+      origin: "padoZKAttestationJSSDK",
+      name: "initAttestation",
+      params: { sdkVersion: "0.3.16", clientType: "@primuslabs/zktls-js-sdk" },
+    },
+    location.origin,
+  );
+};
+item(
+  "private",
+  "Runner internals",
+  "Operator only",
+  "Requires local container health data from each authorized host.",
+);
+item(
+  "private",
+  "zkTLS issuance",
+  "Manual only",
+  "One private Core SDK run. Never triggered by dashboard refresh.",
+);
+item(
+  "private",
+  "Internal cause",
+  "Unconfirmed",
+  "Correlate the UTC incident window with service logs and request traces.",
+);
+
+import { snapshot } from "./snapshots.mjs";
+$("import").onclick = () => $("snapshots").click();
+$("snapshots").onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  $("hosts").replaceChildren();
+  if (files.length > 20)
+    return $("hosts").append(el("small", "Select up to 20 snapshots."));
+  $("import").disabled = true;
+  try {
+    for (const [i, file] of files.entries()) {
+      const label = "Host " + (i + 1);
+      try {
+        if (file.size > 65536) throw Error();
+        const view = snapshot(JSON.parse(await file.text()));
+        item(
+          "hosts",
+          label,
+          view.old ? "Historical" : "Imported",
+          view.time + " · Proxy " + view.proxy,
+        );
+        for (const u of view.units)
+          item(
+            "hosts",
+            u.name,
+            u.state,
+            u.detail,
+            !view.old && u.state === "Healthy",
+          );
+      } catch {
+        item(
+          "hosts",
+          label,
+          "Rejected",
+          "Choose a Sentinel Compose snapshot up to 64 KB.",
+        );
+      }
+    }
+  } finally {
+    $("import").disabled = false;
+  }
+};

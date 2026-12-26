@@ -8,3 +8,5 @@ builders-help.txt
 last-incident.txt
 .vercel
 history.json.tmp
+
+.local/
