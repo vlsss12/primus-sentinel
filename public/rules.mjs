@@ -63,6 +63,12 @@ export function advice(s) {
       "Check eth_getLogs limits and provider availability.",
       "Repeat for the same block interval before drawing conclusions.",
     ];
+  if (a.callbacks)
+    return [
+      a.callbacks + " CallbackFailed events observed.",
+      "Compare each callback transaction with its task and receiver interface. Review receiver reverts and gas use.",
+      "Test the receiver against the expected Primus callback signature in staging. Check for prior delivery before retrying.",
+    ];
   if (!a.counts[0] && !a.counts[1])
     return [
       "No Task events in this window.",
@@ -87,6 +93,10 @@ export function suggestions(c) {
       c.name +
       ": Recheck endpoint reachability and rate limits before changing parsing rules."
     );
+  if (c.state === "Drift" && c.kind === "abi")
+    return "Primus ITask declarations differ. Compare event types and indexed fields with the deployed ABI. Replay known receipts before updating the decoder.";
+  if (c.state === "Drift" && c.kind === "deployment")
+    return "Review the Base deployment against the Primus startup guide. Confirm the address on chain before changing the monitor.";
   if (c.state === "Drift")
     return (
       c.name +
@@ -129,6 +139,20 @@ export function report(s, site) {
           " submissions / " +
           p.activity.counts[1] +
           " reports",
+      ),
+    ...(s.checks
+      ?.filter((c) => c.kind || c.pin)
+      .map(
+        (c) => c.name + " · " + c.state + (c.version ? " v" + c.version : ""),
+      ) ?? []),
+    ...s.probes
+      .filter((p) => p.activity?.callbacks)
+      .map(
+        (p) =>
+          "CallbackFailed events: " +
+          p.activity.callbacks +
+          " at " +
+          new URL(p.url).host,
       ),
     ...advice(s),
     ...(s.checks || []).map(suggestions).filter(Boolean),

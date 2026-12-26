@@ -92,3 +92,22 @@ test("no reports does not imply a failed task", () => {
   s.probes[0].activity = { counts: [1, 0] };
   assert.match(advice(s)[1], /pending/);
 });
+import { matchesReference } from "../lib/scan.mjs";
+import { abi, task } from "../lib/base.mjs";
+test("official Task deployment guard", () => {
+  assert.ok(matchesReference("| base-mainnet | 8453 | " + task, "deployment"));
+  assert.ok(!matchesReference("| base-mainnet | 1 | " + task, "deployment"));
+});
+test("event indexing changes require review", () => {
+  const raw = abi.fragments
+    .filter((f) => f.type === "event")
+    .map((f) => f.format("full"))
+    .join(";");
+  assert.ok(matchesReference(raw, "abi"));
+  assert.ok(!matchesReference(raw.replace("indexed ", ""), "abi"));
+});
+test("callback events yield specific checks", () => {
+  const s = sample(2, "Available");
+  s.probes[0].activity = { counts: [0, 0], callbacks: 1 };
+  assert.match(advice(s)[1], /receiver/);
+});

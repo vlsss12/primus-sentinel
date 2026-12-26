@@ -81,9 +81,19 @@ function chart(s) {
     " – " +
     fmt(p.block) +
     " · " +
-    (!counts[0] && !counts[1] ? "No matching events" : new URL(p.url).host);
+    (!counts[0] && !counts[1]
+      ? "No submissions or reports"
+      : new URL(p.url).host);
   const caption = el("small", initial);
-  root.append(facts, bars, caption);
+  root.append(
+    facts,
+    bars,
+    caption,
+    el(
+      "small",
+      "CallbackFailed events · " + (p.activity.callbacks ?? "Unknown"),
+    ),
+  );
 }
 function render(s) {
   live = s;
@@ -169,6 +179,7 @@ async function refresh() {
         ),
       );
       for (const s of h.samples.reverse()) {
+        s.checks = s.checks.filter((c) => c.kind || c.pin);
         const row = item(
           "archive",
           new Date(s.time).toISOString().slice(0, 19).replace("T", " ") +

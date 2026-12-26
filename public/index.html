@@ -76,10 +76,11 @@
             <div id="advice"></div>
           </section>
           <section>
-            <h2>Source &amp; SDK checks</h2>
+            <h2>Primus contracts &amp; SDKs</h2>
             <div id="checks"></div>
             <small
-              >Public field checks and SDK declaration comparisons. Runtime compatibility is untested.</small
+              >Primus deployment, event and SDK declaration checks. Runtime
+              compatibility is untested.</small
             >
           </section>
         </div>
@@ -101,17 +102,17 @@
           <div class="label">LOCAL ONLY &nbsp; / &nbsp; NO UPLOAD</div>
           <h1>Template Lab</h1>
           <p>
-            Test a public JSON example against a field and type. If it moves,
-            Sentinel suggests matching paths for review. Do not paste
-            credentials.
+            Check a field for a Primus data verification template using a public
+            JSON sample. If it moves, Sentinel suggests matching paths for
+            review. Do not paste credentials.
           </p>
           <div class="inputs">
-            <label>Expected path<input id="path" value="$.data.amount" /></label
+            <label>Expected path<input id="path" value="$.data.taskId" /></label
             ><label
               >Value type<select id="type">
                 <option value="decimal">Decimal string</option>
                 <option>number</option>
-                <option>string</option>
+                <option selected>string</option>
                 <option>boolean</option>
               </select></label
             >
@@ -123,7 +124,7 @@
             >
 {
   "data": {
-    "quote": { "amount": "42.50" }
+    "task": { "taskId": "example-task" }
   }
 }</textarea></label
           ><button class="primary" id="test">Check path →</button>
