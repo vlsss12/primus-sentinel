@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 export const appId = "0x3bb3ac95dc09098a65f268b6bf79e4c5074f30e4";
 export const target =
-  "https://registry.npmjs.org/@primuslabs%2fzktls-core-sdk/0.3.9";
+  "https://data.jsdelivr.com/v1/package/resolve/npm/@primuslabs/zktls-core-sdk@0.3.9";
 export const field = {
   keyName: "version",
   parsePath: "$.version",
@@ -52,4 +52,15 @@ export async function issue(sdk, secret, reserve, stage) {
   const proof = await sdk.startAttestation(params, 120000);
   stage("Proof verification");
   validate(sdk, proof, recipient, start);
+}
+
+export async function checkSource(get = fetch) {
+  const r = await get(target, {
+    redirect: "error",
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!r.ok) throw Error("source");
+  const raw = await r.text();
+  if (!/^\s*\{\s*"version"\s*:\s*"0\.3\.9"\s*\}\s*$/.test(raw))
+    throw Error("schema");
 }

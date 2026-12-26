@@ -12,3 +12,5 @@ last-incident.txt
 docs/
 
 operator/
+
+.local/

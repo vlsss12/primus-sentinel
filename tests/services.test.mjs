@@ -130,3 +130,13 @@ test("Snapshots isolate each replica and never trust uploaded text", () => {
   ])
     assert.throws(() => snapshot({ ...input, ...bad }));
 });
+import { checkSource } from "../operator/check.mjs";
+test("Before issuance, require the exact simple release response without Jest patterns or extra fields", async () => {
+  await checkSource(async () => new Response('{\n "version": "0.3.9"\n}'));
+  for (const text of [
+    '{"version":"0.3.10"}',
+    '{"version":"0.3.9","jest":{}}',
+    '{"version":"0.3.9","version":"0.3.9"}',
+  ])
+    await assert.rejects(checkSource(async () => new Response(text)));
+});

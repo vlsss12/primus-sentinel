@@ -26,7 +26,7 @@ function observe(s) {
       ),
     );
 }
-import { inspect, advice, report, suggestions } from "./rules.mjs";
+import { fleetView, inspect, advice, report, suggestions } from "./rules.mjs";
 const $ = (id) => document.getElementById(id);
 const el = (tag, t = "", cls = "") => {
   const e = document.createElement(tag);
@@ -145,6 +145,7 @@ function render(s) {
   $("draft").disabled = $("export").disabled = false;
   for (const id of ["providers", "checks", "advice"]) $(id).replaceChildren();
   chart(s);
+  showNodes(s);
   for (const p of s.probes)
     item(
       "providers",
@@ -444,3 +445,89 @@ $("snapshots").onchange = async (e) => {
     $("import").disabled = false;
   }
 };
+function showNodes(s) {
+  const root = $("roster"),
+    view = fleetView(s);
+  root.replaceChildren();
+  $("eligible").textContent = "REGISTRY";
+  if (!view) {
+    root.append(el("p", "Registry unavailable. Node status is unknown."));
+    return;
+  }
+  const { selected, agreement, count, lines } = view;
+  const f = selected.fleet;
+  $("eligible").textContent = count + " / " + f.nodes.length + " ELIGIBLE";
+  root.append(
+    el(
+      "small",
+      (agreement ? "Registry corroborated" : "Registry unconfirmed") +
+        " · " +
+        new URL(selected.url).host +
+        " · block " +
+        fmt(selected.block) +
+        " · deadline " +
+        f.timeout +
+        "s" +
+        (f.complete ? "" : " · observed entries only"),
+    ),
+  );
+  const grid = el("div", "", "node-grid");
+  for (const n of [...f.nodes].sort(
+    (a, b) => Number(b.active) - Number(a.active),
+  )) {
+    const card = el("div", "", "attestor"),
+      row = el("div", "", "row");
+    const a = el("a", n.address.slice(0, 8) + "…" + n.address.slice(-6) + " ↗");
+    a.href = "https://basescan.org/address/" + n.address;
+    a.rel = "noreferrer";
+    a.target = "_blank";
+    a.title = n.address;
+    row.append(
+      a,
+      el("b", n.active ? "Eligible" : "Inactive", n.active ? "green" : "muted"),
+    );
+    card.append(
+      row,
+      el(
+        "small",
+        n.listed === null
+          ? "Owner allowlist unknown"
+          : n.listed
+            ? "Owner on allowlist"
+            : "Owner off allowlist",
+      ),
+    );
+    const stats = el("div", "", "task-stats");
+    for (const [key, label] of [
+      ["assigned", "Assigned"],
+      ["reported", "Reported"],
+      ["waiting", "Pending"],
+      ["overdue", "Past due"],
+    ]) {
+      const cell = el("div");
+      cell.append(
+        el(
+          "b",
+          String(n.tasks?.[key] ?? "—"),
+          key === "overdue" && n.tasks?.overdue ? "warn" : "",
+        ),
+        el("small", label),
+      );
+      stats.append(cell);
+    }
+    card.append(stats);
+    if (n.tasks?.conflict)
+      card.append(el("small", "Result mismatch · recheck RPC logs", "warn"));
+    else if (n.tasks?.unfilled)
+      card.append(
+        el(
+          "small",
+          n.tasks.unfilled + " empty result slots confirmed on chain",
+          "warn",
+        ),
+      );
+    grid.append(card);
+  }
+  root.append(grid);
+  for (const line of lines.slice(1)) root.append(el("div", line, "node-note"));
+}

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@primuslabs/zktls-core-sdk": "0.3.9"
+    "@primuslabs/zktls-core-sdk": "0.3.9",
+    "tslib": "2.8.1"
   },
   "overrides": {
     "ws": "^8.22.3"

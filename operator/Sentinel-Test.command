@@ -10,4 +10,4 @@ node -e "new (require('@primuslabs/zktls-core-sdk').PrimusCoreTLS)()" || exit 1
 echo "One potentially billable request. Sentinel Backend only. Never enter a wallet key."
 read -rs 'token?Primus Sentinel App Secret (hidden): '
 echo
-print -rn -- "$token" | node once.mjs || { echo "Check the Sentinel key format or the stage above."; exit 1; }
+print -rn -- "$token" | node once.mjs 3>&1 >/dev/null 2>&1

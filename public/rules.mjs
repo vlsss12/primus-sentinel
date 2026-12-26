@@ -69,6 +69,17 @@ export function advice(s) {
       "Compare each callback transaction with its task and receiver interface. Review receiver reverts and gas use.",
       "Test the receiver against the expected Primus callback signature in staging. Check for prior delivery before retrying.",
     ];
+  const view = fleetView(s);
+  if (
+    view?.selected.fleet.nodes.some(
+      (n) => n.tasks?.unfilled && !n.tasks.conflict,
+    )
+  )
+    return [
+      "An assigned task passed its reporting deadline with an empty on-chain result slot.",
+      "Compare the affected attestor with other eligible addresses. Verify owner allowlist changes and time of assignment before attributing a service outage.",
+      "Check whether a proof was generated, then look for a report receipt or a reverted submission. A later report on another task indicates resumed activity only.",
+    ];
   if (!a.counts[0] && !a.counts[1])
     return [
       "No Task events in this window.",
@@ -160,9 +171,81 @@ export function report(s, site) {
           " at " +
           new URL(p.url).host,
       ),
+    ...(fleetView(s)?.lines || []),
     ...advice(s),
     ...(s.checks || []).map(suggestions).filter(Boolean),
     "Read-only sample. Cause and user impact are unconfirmed.",
     site,
   ].join("\n");
+}
+
+// Select one complete observation for task counts. Never add two providers' totals.
+export function fleetView(s) {
+  const sources = s.probes.filter((p) => p.fleet && p.registry && p.block);
+  const selected =
+    sources.find((p) => p.fleet.nodes.some((n) => n.tasks)) || sources[0];
+  if (!selected) return null;
+  const f = selected.fleet;
+  const summary = (p) =>
+    JSON.stringify([
+      p.registry,
+      p.fleet.timeout,
+      p.fleet.gated,
+      p.fleet.nodes.map((n) => [n.address, n.active, n.listed]).sort(),
+    ]);
+  const agreement =
+    sources.length === 2 &&
+    Math.abs(sources[0].at - sources[1].at) <= 60 &&
+    summary(sources[0]) === summary(sources[1]);
+  const nodes = f.nodes;
+  const total = (field) =>
+    nodes.reduce((n, x) => n + (x.tasks?.[field] || 0), 0);
+  const count = nodes.filter((n) => n.active).length;
+  const lines = [
+    (agreement
+      ? "Two RPCs agree"
+      : sources.length === 2
+        ? "Registry samples differ"
+        : "Single RPC observation") +
+      " · " +
+      count +
+      " eligible of " +
+      nodes.length +
+      " observed · " +
+      f.timeout +
+      "s report window.",
+  ];
+  const excluded = nodes.filter((n) => !n.active && n.listed === false).length;
+  if (f.gated && excluded)
+    lines.push(
+      excluded +
+        " inactive and off the owner allowlist. Confirm intended access policy before changing eligibility.",
+    );
+  if (!count && f.complete)
+    lines.push(
+      "No eligible attestors in the observed registry. Check registration and activation.",
+    );
+  if (total("conflict"))
+    lines.push(
+      "Task logs disagree with stored results. Recheck the same block on another RPC.",
+    );
+  else if (total("overdue")) {
+    lines.push(
+      total("overdue") +
+        " past deadline without matching logs. " +
+        (total("unfilled")
+          ? "Empty result slots confirmed on chain · " +
+            total("unfilled") +
+            ". Marked FAILED · " +
+            total("failed") +
+            ". "
+          : "Storage confirmation unavailable. ") +
+        "Trace proof generation and report submission separately.",
+    );
+  }
+  if (total("waiting"))
+    lines.push(
+      total("waiting") + " assignments still within the reporting window.",
+    );
+  return { selected, agreement, count, lines };
 }

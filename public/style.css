@@ -494,3 +494,67 @@ a:focus-visible {
 #feed div {
   padding: 3px 0;
 }
+.roster {
+  margin-top: 18px;
+}
+.node-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.attestor {
+  border: var(--line);
+  border-radius: 15px;
+  padding: 16px;
+  background: linear-gradient(125deg, #ffffff08, #ffffff01);
+}
+.attestor a {
+  font:
+    600 13px ui-monospace,
+    monospace;
+  color: #ffad80;
+}
+.attestor b.muted {
+  color: #bbb7b2;
+}
+.task-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.task-stats b {
+  font-size: 20px;
+  font-weight: 550;
+}
+.task-stats small {
+  margin: 0;
+}
+.node-note {
+  border-left: 2px solid #ff733d80;
+  padding: 2px 12px;
+  margin: 8px 0;
+  color: #ded9d4;
+  font-size: 13px;
+}
+@media (max-width: 750px) {
+  .node-grid {
+    grid-template-columns: 1fr;
+  }
+  .attestor {
+    padding: 12px;
+  }
+  .attestor a {
+    font-size: 12px;
+  }
+  .task-stats small {
+    font-size: 10px;
+  }
+  .roster h2 {
+    font-size: 16px;
+  }
+}
+[hidden] {
+  display: none !important;
+}
